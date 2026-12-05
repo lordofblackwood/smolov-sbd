@@ -628,7 +628,7 @@ export default function App() {
           ) : page === "today" && step ? (
             step.kind === "review" && !selectedSessionId ? (
               <WeekCheckIn key={step.weekId} weekId={step.weekId} session={step.session}
-                previousOffsetsLb={step.previousOffsetsLb} sessions={sessions} settings={state.settings}
+                previousWeek={step.previousWeek} previousOffsetsLb={step.previousOffsetsLb} sessions={sessions} settings={state.settings}
                 onConfirm={confirmWeek} onProgram={() => navigate("program")} />
             ) : <Today
               session={session} step={step} settings={state.settings} workout={dayWorkout}

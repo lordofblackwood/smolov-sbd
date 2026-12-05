@@ -28,9 +28,16 @@ export interface TrainingSession {
   optionalAccessories?: string;
 }
 
+interface LiftRecap {
+  plannedReps: number;
+  performedReps: number;
+  extraReps: number;
+  failedSets: number;
+}
+
 export type TrainingStep =
   | { kind: "workout"; session: TrainingSession; workout: Workout | undefined }
-  | { kind: "review"; weekId: string; session: TrainingSession; previousOffsetsLb: Record<Lift, number> }
+  | { kind: "review"; weekId: string; session: TrainingSession; previousOffsetsLb: Record<Lift, number>; previousWeek: Record<Lift, LiftRecap> }
   | {
       kind: "recovery";
       startsAt: string;
@@ -39,6 +46,27 @@ export type TrainingStep =
       nextSession: TrainingSession;
     }
   | { kind: "complete" };
+
+function summarizeWeek(sessions: readonly TrainingSession[], workouts: readonly Workout[]) {
+  const empty = (): LiftRecap => ({ plannedReps: 0, performedReps: 0, extraReps: 0, failedSets: 0 });
+  const recap = { squat: empty(), bench: empty(), deadlift: empty() };
+  for (const session of sessions) {
+    const workout = workoutForSession(session, workouts);
+    if (!workout) continue;
+    const sets = new Map(workout.sets.map(set => [set.targetId, set]));
+    for (const target of workout.targets) {
+      if (target.kind !== "working") continue;
+      const lift = recap[target.lift];
+      lift.plannedReps += target.reps;
+      const set = sets.get(target.id);
+      if (!set || set.outcome === "skipped") continue;
+      lift.performedReps += set.reps;
+      if (set.outcome === "failed") lift.failedSets++;
+      else lift.extraReps += Math.max(0, set.reps - target.reps);
+    }
+  }
+  return recap;
+}
 
 const RECOVERY_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -306,7 +334,8 @@ export function nextTrainingStep(
           .flatMap((session) => session.blocks).find((block) => block.lift === lift);
         previousOffsetsLb[lift] = block?.offsetLb ?? 0;
       }
-    return { kind: "review", weekId: next.weekId, session: next, previousOffsetsLb };
+    const previousWeek = summarizeWeek(sessions.filter(session => session.kind === "volume" && session.weekId === previous?.weekId), workouts);
+    return { kind: "review", weekId: next.weekId, session: next, previousOffsetsLb, previousWeek };
   }
   return { kind: "workout", session: next, workout: undefined };
 }

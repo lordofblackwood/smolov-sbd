@@ -669,11 +669,23 @@ test('each lift gets an independent weekly adjustment that survives reload witho
   state.workouts = trainingSessions([], settings)
     .filter(session => session.kind === 'volume' && session.cycle === 1 && session.week === 1)
     .map(session => skipSession(session, settings, LOCAL_ACCOUNT_ID, trainingDate));
+  const deadlift = state.workouts[0];
+  deadlift.status = 'partial';
+  deadlift.sets = deadlift.targets.slice(0, 2).map((target, index) => ({
+    id: crypto.randomUUID(), targetId: target.id, lift: target.lift, unit: target.unit,
+    weight: target.weight!, reps: index === 0 ? target.reps + 2 : 1,
+    outcome: index === 0 ? 'complete' : 'failed', notes: '', pain: false, loggedAt: trainingDate.toISOString(),
+  }));
   await page.goto('./');
   await enterTrainingMaxes(page);
   await importState(page, state);
   await navigate(page, 'Next workout');
   await expect(page.getByRole('heading', { name: 'How did last week feel?', exact: true })).toBeVisible();
+  const performed = deadlift.sets.reduce((sum, set) => sum + set.reps, 0);
+  await expect(page.locator('.week-lift').filter({ hasText: 'Deadlift last week' })).toContainText(
+    `Last week: ${performed} working reps logged · 33 planned. Completed sets included 2 extra reps. 1 failed set.`
+  );
+  await expect(page.locator('.week-lift').filter({ hasText: 'Bench last week' })).toContainText('0 working reps logged · 69 planned');
   const confirm = page.getByRole('button', { name: 'Confirm week adjustments', exact: true });
   await expect(confirm).toBeDisabled();
   await page.getByRole('combobox', { name: 'Squat last week', exact: true }).selectOption('easy');
