@@ -21,13 +21,22 @@ export function WeekCheckIn({ weekId, session, previousOffsetsLb, previousWeek, 
   const [feelings, setFeelings] = useState<Partial<Record<Lift, WeekFeeling>>>({});
   const [error, setError] = useState("");
   const hasAllFeelings = LIFTS.every(lift => Boolean(feelings[lift]));
-  const invalidLifts = hasAllFeelings ? LIFTS.filter(lift => sessions
-    .filter(s => s.weekId === weekId).flatMap(s => s.blocks)
-    .filter(b => b.lift === lift && b.percent !== undefined)
-    .some(b => {
-      const weight = calculateWorkingWeight({ ...b, offsetLb: previousOffsetsLb[lift] + WEEK_FEELING_ADJUSTMENTS[feelings[lift]!] }, settings);
-      return weight !== null && weight <= 0;
-    })) : [];
+  const weekPreview = sessions.filter(item => item.weekId === weekId).map(item => ({
+    number: item.sessionNumber,
+    blocks: item.blocks.filter(block => block.percent !== undefined).map(block => {
+      const feeling = feelings[block.lift];
+      const beforeOffset = previousOffsetsLb[block.lift];
+      const before = calculateWorkingWeight({ ...block, offsetLb: beforeOffset }, settings);
+      const after = feeling ? calculateWorkingWeight({
+        ...block, offsetLb: beforeOffset + WEEK_FEELING_ADJUSTMENTS[feeling],
+      }, settings) : null;
+      return { block, before, after };
+    }),
+  }));
+  const allBlocks = weekPreview.flatMap(item => item.blocks);
+  const invalidLifts = hasAllFeelings ? LIFTS.filter(lift => allBlocks.some(
+    ({ block, after }) => block.lift === lift && after !== null && after <= 0,
+  )) : [];
   const ready = hasAllFeelings && !invalidLifts.length;
   return (
     <>
@@ -39,9 +48,7 @@ export function WeekCheckIn({ weekId, session, previousOffsetsLb, previousWeek, 
           const feeling = feelings[lift];
           const beforeOffset = previousOffsetsLb[lift];
           const afterOffset = beforeOffset + (feeling ? WEEK_FEELING_ADJUSTMENTS[feeling] : 0);
-          const firstBlock = sessions.filter(s => s.weekId === weekId).flatMap(s => s.blocks).find(b => b.lift === lift && b.percent !== undefined);
-          const before = firstBlock ? calculateWorkingWeight({ ...firstBlock, offsetLb: beforeOffset }, settings) : null;
-          const after = firstBlock ? calculateWorkingWeight({ ...firstBlock, offsetLb: afterOffset }, settings) : null;
+          const first = allBlocks.find(({ block }) => block.lift === lift);
           return (
             <div className="week-lift" key={lift}>
               <label>{LIFT_LABELS[lift]} last week<select value={feeling ?? ""} onChange={e => setFeelings(current => ({ ...current, [lift]: e.target.value as WeekFeeling }))}>
@@ -54,10 +61,25 @@ export function WeekCheckIn({ weekId, session, previousOffsetsLb, previousWeek, 
                 {recap.failedSets > 0 && ` ${recap.failedSets} failed ${recap.failedSets === 1 ? "set" : "sets"}.`}
               </p>
               <div className="week-adjustment" aria-live="polite"><span>Weekly offset</span><strong>{offsetText(beforeOffset)} → {feeling ? offsetText(afterOffset) : "Choose above"}</strong></div>
-              {firstBlock && feeling ? <p className="muted small">First {LIFT_LABELS[lift].toLowerCase()} prescription ({firstBlock.percent}% TM): {weightText(before)} → {weightText(after)} {settings.unit}</p> : null}
+              {first && feeling ? <p className="muted small">First {LIFT_LABELS[lift].toLowerCase()} prescription ({first.block.percent}% TM): {weightText(first.before)} → {weightText(first.after)} {settings.unit}</p> : null}
             </div>
           );
         })}
+        <details className="week-preview">
+          <summary>Preview all {weekPreview.length} workouts</summary>
+          {weekPreview.map(item => (
+            <div key={item.number} className="week-preview-session">
+              <h3>Workout {item.number}</h3>
+              {item.blocks.map(({ block, after }) => (
+                <p key={block.id}>
+                  {LIFT_LABELS[block.lift]} · {block.sets} × {block.reps} · {after === null
+                    ? (feelings[block.lift] ? "Training max needed" : "Choose a feeling above")
+                    : after <= 0 ? "Adjust this lift’s selection" : `${weightText(after)} ${settings.unit}`}
+                </p>
+              ))}
+            </div>
+          ))}
+        </details>
         <p className="muted small preview-note">Adjustments are in pounds, accumulate from the previous week, and apply before your usual plate rounding. Kilogram targets use the converted adjustment. Your confirmed training maxes stay in place.</p>
         {invalidLifts.length ? <p className="error" role="alert">This adjustment leaves no positive {invalidLifts.map(lift => LIFT_LABELS[lift].toLowerCase()).join(" or ")} target. Choose a smaller reduction or review your training max in Settings.</p> : null}
         {settings.unit === "lb" ? <p className="muted small preview-note">Pound targets have a 45 lb empty-bar minimum.</p> : null}

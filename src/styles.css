@@ -1517,3 +1517,8 @@ select:focus-visible {
 }
 
 .week-review-summary { line-height: 1.8; padding-bottom: 16px; }
+
+.week-preview { margin-bottom: 1rem; }
+.week-preview summary { cursor: pointer; padding: .75rem 0; font-weight: 600; }
+.week-preview-session { padding: .6rem 0; border-top: 1px solid var(--border); }
+.week-preview-session h3, .week-preview-session p { margin: .25rem 0; }

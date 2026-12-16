@@ -693,6 +693,18 @@ test('each lift gets an independent weekly adjustment that survives reload witho
   await expect(confirm).toBeDisabled();
   await page.getByRole('combobox', { name: 'Deadlift last week', exact: true }).selectOption('good');
   await expect(confirm).toBeEnabled();
+  await page.getByText('Preview all 6 workouts', { exact: true }).click();
+  const preview = page.locator('.week-preview-session');
+  await expect(preview).toHaveCount(6);
+  await expect(preview.nth(0)).toContainText('255 lb');
+  await expect(preview.nth(1)).toContainText('215 lb');
+  await expect(preview.nth(1)).toContainText('195 lb');
+  const beforeChange = await preview.allTextContents();
+  await page.getByRole('combobox', { name: 'Bench last week', exact: true }).selectOption('easy');
+  await expect(preview.nth(1)).not.toHaveText(beforeChange[1]);
+  await expect(preview.nth(0)).toHaveText(beforeChange[0]);
+  await page.getByRole('combobox', { name: 'Bench last week', exact: true }).selectOption('hard');
+  await expect(preview.nth(1)).toHaveText(beforeChange[1]);
   await noHorizontalOverflow(page);
   await page.screenshot({ path: `/private/tmp/smolov-sbd-${info.project.name}-weekly-review.png`, fullPage: true, animations: 'disabled' });
   await confirm.click();
