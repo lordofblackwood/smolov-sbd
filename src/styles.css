@@ -1522,3 +1522,23 @@ select:focus-visible {
 .week-preview summary { cursor: pointer; padding: .75rem 0; font-weight: 600; }
 .week-preview-session { padding: .6rem 0; border-top: 1px solid var(--border); }
 .week-preview-session h3, .week-preview-session p { margin: .25rem 0; }
+
+@media (max-width: 480px) {
+  .calendar-day {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "workout status" "prescription prescription";
+  }
+  .calendar-day .day-date {
+    grid-area: workout;
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+  .calendar-day .calendar-state {
+    grid-area: status;
+    font-size: 12px;
+  }
+  .calendar-day .day-prescriptions { grid-area: prescription; }
+}
