@@ -682,8 +682,7 @@ details p {
   margin-top: 10px;
 }
 .inline-actions .text-button {
-  min-height: 36px;
-  padding: 6px 0;
+  min-width: 44px;
 }
 .confirm-tm {
   width: 100%;
