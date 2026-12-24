@@ -1,4 +1,5 @@
-import type { Workout } from "../domain/types";
+import { useState } from "react";
+import type { LoggedSet, Workout } from "../domain/types";
 import {
   formatDate,
   LIFT_LABELS,
@@ -26,8 +27,12 @@ export function History({
   syncStatus: string;
   canEdit?: boolean;
 }) {
+  const [outcome, setOutcome] = useState<LoggedSet["outcome"] | "all">("all");
   const sorted = [...workouts].sort((a, b) =>
     b.startedAt.localeCompare(a.startedAt),
+  );
+  const visible = outcome === "all" ? sorted : sorted.filter(w =>
+    w.sets.some(set => set.outcome === outcome),
   );
   return (
     <>
@@ -49,6 +54,16 @@ export function History({
         Your actual work, saved with its original targets.
       </p>
       {syncStatus ? <p role="status" className="muted small">{syncStatus}</p> : null}
+      {sorted.length > 0 && (
+        <label className="filter-label">Logged set outcome
+          <select value={outcome} onChange={e => setOutcome(e.target.value as typeof outcome)}>
+            <option value="all">All workouts and sets</option>
+            <option value="failed">Failed sets</option>
+            <option value="skipped">Skipped sets</option>
+            <option value="complete">Completed sets</option>
+          </select>
+        </label>
+      )}
       {!sorted.length ? (
         <section className="panel empty">
           <Icon name="history" size={36} />
@@ -60,8 +75,13 @@ export function History({
             View program
           </button>
         </section>
+      ) : !visible.length ? (
+        <p role="status">No logged sets match this outcome.</p>
       ) : (
-        sorted.map((w) => {
+        visible.map((w) => {
+          const byTarget = new Map(w.sets.map(set => [set.targetId, set]));
+          const targets = outcome === "all" ? w.targets :
+            w.targets.filter(target => byTarget.get(target.id)?.outcome === outcome);
           const s = workoutSummary(w);
           return (
             <section className="panel history-session" key={w.id}>
@@ -97,13 +117,14 @@ export function History({
               <p className="muted">
                 {s.completedReps} completed reps · {s.actualReps} performed reps
               </p>
-              <details>
+              <details key={outcome} open={outcome !== "all" || undefined}>
                 <summary>
-                  Planned vs performed · {s.loggedSets}/{s.plannedSets}
+                  {outcome === "all" ? `Planned vs performed · ${s.loggedSets}/${s.plannedSets}` :
+                    `${targets.length} matching ${targets.length === 1 ? "set" : "sets"}`}
                 </summary>
                 <div className="history-sets">
-                  {w.targets.map((t) => {
-                    const actual = w.sets.find((s) => s.targetId === t.id);
+                  {targets.map((t) => {
+                    const actual = byTarget.get(t.id);
                     return (
                       <div key={t.id}>
                         <strong>
