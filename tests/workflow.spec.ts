@@ -315,8 +315,24 @@ test('mixed backup keeps original and revised saved days with their own targets'
   await page.screenshot({ path: `/private/tmp/smolov-sbd-${info.project.name}-legacy-active-reopened.png`, fullPage: true, animations: 'disabled' });
 });
 
+test('rest is manual by default and can still be started after a set', async ({ page }) => {
+  await page.goto('./');
+  await beginVolumeSession(page);
+  await page.getByRole('button', { name: 'Complete Deadlift set 1', exact: true }).click();
+  await expect.poll(async () => (await readState(page))?.workouts[0]?.sets.length).toBe(1);
+  expect((await readState(page))?.timerEnd).toBeNull();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect.poll(async () => (await readState(page))?.timerEnd).toBe(trainingDate.getTime() + 180_000);
+});
+
 test('logs actual sets, refreshes, finishes offline, reopens offline, and merges backup duplicates', async ({ page, context }, info) => {
   await page.goto('./');
+  await navigate(page, 'Settings');
+  const autoRest = page.getByLabel('Start rest timer after completing a set');
+  await expect(autoRest).not.toBeChecked();
+  await autoRest.check();
+  await expect.poll(async () => (await readState(page))?.settings.autoRest).toBe(true);
+  await page.reload();
   await beginVolumeSession(page);
   await expect(page.getByRole('spinbutton', { name: /RPE/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Complete Deadlift set 1', exact: true }).click();

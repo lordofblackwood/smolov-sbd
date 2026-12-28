@@ -35,7 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   unit: "lb",
   increment: 5,
   restSeconds: 180,
-  autoRest: true,
+  autoRest: false,
 };
 
 const POUNDS_PER_KILOGRAM = 1 / 0.45359237;
